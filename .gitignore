@@ -14,3 +14,7 @@ remote_q/
 hbr_preferences.json
 hbr_thumb_sources.json
 hbr_release_dates.json
+logs/
+.trae/
+.playwright-cli/
+.screenshots/

@@ -613,7 +613,19 @@ function buttonTask(action, ids, options) {
   requestTask(action, ids, options).catch(error => { notify(error.message); });
 }
 
-async function requestTask(action, ids = [], { previewId = null, categories, uncheck = false } = {}) {
+async function thumbnailTask(options = {}) {
+  const checkbox = el("convert-thumbs");
+  const convert = checkbox.checked && !checkbox.closest("label").hidden;
+  if (convert) {
+    const pending = thumbnailStatus?.counts?.legacy || 0;
+    const approved = await confirmAction("转换旧缩略图",
+      "将转换 " + number.format(pending) + " 张 PNG，转换成功后删除旧文件。此操作可中途停止，已转换文件保留。", "开始转换");
+    if (!approved) return;
+  }
+  buttonTask("thumbnails", [], { ...options, convert });
+}
+
+async function requestTask(action, ids = [], { previewId = null, categories, uncheck = false, convert = false } = {}) {
   const needsImages = action === "preview" || action === "export";
   if (busy || submitting || (needsImages && !ids.length)) return;
   submitting = true;
@@ -621,6 +633,7 @@ async function requestTask(action, ids = [], { previewId = null, categories, unc
   try {
     const request = { action, ids };
     if (categories) request.categories = categories;
+    if (convert) request.convert = true;
     if (needsImages) {
       const estimate = await api("/estimate", { action, ids });
       request.revision = estimate.revision;
@@ -681,7 +694,7 @@ function updateActions() {
 el("refresh").onclick = () => buttonTask("refresh", []);
 el("sync-thumbs").onclick = () => {
   formError("thumb-status-error");
-  buttonTask("thumbnails");
+  thumbnailTask();
 };
 el("thumb-status-open").onclick = () => {
   thumbnailStatus = null;
@@ -805,9 +818,13 @@ el("category-task-form").onsubmit = event => {
   categoryTaskRows.forEach(row => collectCategoryScopes(row, categories));
   if (!categories.length || busy || submitting) return;
   categoryTaskDialog.close();
-  if (categoryTaskAction === "refresh") el("bundle-dialog").close();
-  else formError("thumb-status-error");
-  buttonTask(categoryTaskAction, [], { categories });
+  if (categoryTaskAction === "refresh") {
+    el("bundle-dialog").close();
+    buttonTask("refresh", [], { categories });
+  } else {
+    formError("thumb-status-error");
+    thumbnailTask({ categories }).catch(error => notify(error.message));
+  }
 };
 
 function paintCounts(id, entries, values) {
@@ -847,9 +864,10 @@ function paintBundle() {
 }
 
 function thumbnailSummary(thumbs) {
-  if (!thumbs.saved && !thumbs.failed && !thumbs.cleanup) return "无需补全或清理";
+  if (!thumbs.saved && !thumbs.failed && !thumbs.converted && !thumbs.cleanup) return "无需补全或清理";
   const parts = ["保存 " + number.format(thumbs.saved) + " 张"];
   if (thumbs.failed) parts.push("失败 " + number.format(thumbs.failed) + " 张");
+  if (thumbs.converted) parts.push("转换 " + number.format(thumbs.converted) + " 张", "释放 " + byteSize(thumbs.bytes || 0));
   if (thumbs.cleanup) {
     const { removed, bytes, skipped } = thumbs.cleanup;
     parts.push("清理 " + number.format(removed) + " 张", "释放 " + byteSize(bytes));
@@ -870,7 +888,11 @@ function paintThumbnailStatus() {
   const currentCounts = syncing && job.thumbnail_counts;
   const counts = currentCounts || thumbnailStatus?.counts;
   paintCounts("thumb-counts", [["total", currentCounts && job.categories ? "所选图片" : "图库图片"], ["cached", "已缓存"],
-    ["pending", "待补全"], ["unavailable", "暂不能补全"], ["obsolete", "待清理"]], counts);
+    ["pending", "待补全"], ["unavailable", "暂不能补全"], ["legacy", "待转 WebP"], ["obsolete", "待清理"]], counts);
+  const convert = el("convert-thumbs");
+  const legacy = counts?.legacy || 0;
+  convert.closest("label").hidden = !legacy;
+  if (!legacy) convert.checked = false;
   const last = thumbnailStatus?.last_sync;
   const summary = el("thumb-last-sync");
   summary.textContent = thumbnailStatus ? "暂无同步记录。" : "";
@@ -1184,6 +1206,10 @@ function paintViewerActions() {
   save.textContent = saveLabel(item);
   save.hidden = item.missing && !item.downloadable;
   save.disabled = busy || submitting;
+  const source = previewSource(item);
+  const wallpaper = el("viewer-wallpaper");
+  wallpaper.hidden = !source || source.missing;
+  wallpaper.disabled = busy || submitting;
   const paired = byId.get(item.preview_id);
   const savePreview = el("viewer-save-preview");
   savePreview.hidden = !paired || (paired.missing && !paired.downloadable);
@@ -1216,6 +1242,43 @@ function resetViewerImage() {
   el("viewer-feedback").textContent = "";
 }
 
+const viewerGuide = el("viewer-guide");
+let viewerGuideOn = localStorage.getItem("hbr.viewerGuide") === "1";
+
+function aspectRatio(width, height) {
+  let a = width, b = height;
+  while (b) {
+    const rest = a % b;
+    a = b;
+    b = rest;
+  }
+  return a ? width / a + ":" + height / a : "屏幕比例";
+}
+
+function paintViewerGuide() {
+  const toggle = el("viewer-guide-toggle");
+  const visible = viewerGuideOn && viewer.open;
+  toggle.setAttribute("aria-pressed", visible ? "true" : "false");
+  viewerGuide.hidden = !visible;
+  if (!visible) return;
+  const width = screen.width || screen.availWidth || 0;
+  const height = screen.height || screen.availHeight || 0;
+  if (!width || !height) return;
+  const bounds = viewerStage.getBoundingClientRect();
+  const padding = 18;
+  let boxWidth = Math.max(1, bounds.width - padding * 2);
+  let boxHeight = boxWidth * height / width;
+  const maxHeight = Math.max(1, bounds.height - padding * 2);
+  if (boxHeight > maxHeight) {
+    boxHeight = maxHeight;
+    boxWidth = boxHeight * width / height;
+  }
+  viewerGuide.style.width = boxWidth + "px";
+  viewerGuide.style.height = boxHeight + "px";
+  el("viewer-guide-label").textContent =
+    aspectRatio(width, height) + " · " + width + "×" + height;
+}
+
 function openViewer(id) {
   if (!byId.has(id)) return;
   if (!viewer.open) {
@@ -1240,6 +1303,7 @@ async function refreshViewer(id, reset) {
   meta.textContent = [label, itemSize(source || item), releaseLabel(item)].filter(Boolean).join(" · ");
   viewerImage.alt = item.name;
   paintViewerActions();
+  paintViewerGuide();
   if (!source) {
     el("viewer-feedback").textContent = "暂无可用预览";
     return;
@@ -1277,12 +1341,18 @@ function navigateViewer(offset) {
 viewer.addEventListener("close", () => {
   viewerId = null;
   resetViewerImage();
+  paintViewerGuide();
   if (viewerFocus?.isConnected) viewerFocus.focus();
   viewerFocus = null;
 });
 viewer.addEventListener("keydown", event => {
   if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
     navigateViewer(event.key === "ArrowLeft" ? -1 : 1);
+    event.preventDefault();
+  } else if (event.key === " " || event.code === "Space") {
+    const tag = (event.target?.tagName || "").toUpperCase();
+    if (["INPUT", "TEXTAREA", "SELECT"].includes(tag) || viewerId === null) return;
+    updateSelection(selected.has(viewerId) ? "remove" : "add", [viewerId]);
     event.preventDefault();
   }
 });
@@ -1301,6 +1371,26 @@ viewerImage.addEventListener("error", () => {
 el("previous-image").onclick = () => navigateViewer(-1);
 el("next-image").onclick = () => navigateViewer(1);
 el("viewer-select").onclick = () => updateSelection(selected.has(viewerId) ? "remove" : "add", [viewerId]);
+el("viewer-wallpaper").onclick = async () => {
+  const item = byId.get(viewerId), source = previewSource(item);
+  if (!source || source.missing) return;
+  const button = el("viewer-wallpaper");
+  button.disabled = true;
+  try {
+    await api("/wallpaper", { id: source.id });
+    notify("已设为桌面壁纸");
+  } catch (error) {
+    notify(error.message);
+  } finally {
+    paintViewerActions();
+  }
+};
+el("viewer-guide-toggle").onclick = () => {
+  viewerGuideOn = !viewerGuideOn;
+  localStorage.setItem("hbr.viewerGuide", viewerGuideOn ? "1" : "0");
+  paintViewerGuide();
+};
+window.addEventListener("resize", () => { if (viewer.open) paintViewerGuide(); });
 el("viewer-preview").onclick = () => requestTask("preview", [viewerId], { previewId: viewerId });
 el("viewer-save").onclick = () => buttonTask("export", [viewerId]);
 el("zoom-in").onclick = () => zoom(1.2);

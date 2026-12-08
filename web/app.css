@@ -74,6 +74,7 @@ h1 { margin: 0; font-size: clamp(22px, 3vw, 29px); font-weight: 650; letter-spac
 .search span { position: absolute; left: 10px; color: var(--muted); font-size: 22px; pointer-events: none; }
 .search input { width: 100%; padding-left: 34px; }
 .filter-check { display: flex; align-items: center; gap: 6px; color: var(--muted); padding: 0 4px; min-height: 34px; white-space: nowrap; }
+.filter-check[hidden] { display: none; }
 #open-date-filter[data-active] { background: var(--active); border-color: #526480; color: var(--accent); }
 #date-filter-value:not(:empty) { margin-left: 8px; font-size: 12px; }
 .results-line { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px; margin-top: 12px; color: var(--muted); min-height: 33px; }
@@ -147,6 +148,9 @@ details li { margin-bottom: 4px; }
 #viewer-feedback { color: var(--muted); font-size: 13px; position: absolute; bottom: 11px; left: 11px; z-index: 1; background: #151b24e0; border-radius: 7px; padding: 4px 6px; }
 #viewer-feedback:empty { display: none; }
 #viewer-image { max-width: 100%; max-height: 100%; min-height: 0; width: auto; height: auto; object-fit: contain; transform-origin: center; cursor: grab; user-select: none; }
+#viewer-guide { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); border: 1px dashed #ffffff9c; border-radius: 4px; z-index: 1; pointer-events: none; display: flex; align-items: flex-start; justify-content: flex-end; }
+#viewer-guide[hidden] { display: none; }
+#viewer-guide-label { font-size: 11px; color: #e7edf7; background: #151b24d9; border-radius: 4px; padding: 2px 6px; margin: 4px; white-space: nowrap; }
 .viewer-arrow { position: absolute; top: calc(50% - 18px); z-index: 1; background: #1c283be8; }
 #previous-image { left: 8px; }
 #next-image { right: 8px; }

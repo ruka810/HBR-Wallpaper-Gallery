@@ -122,6 +122,7 @@
       <progress id="thumb-progress" aria-label="缩略图补全进度"></progress>
     </div>
     <p id="thumb-status-error" class="form-error" role="alert" hidden></p>
+    <label class="filter-check"><input type="checkbox" id="convert-thumbs"> 同时转换旧 PNG 为 WebP（删除转换成功的旧文件）</label>
     <div class="dialog-actions"><button id="thumb-categories" type="button" disabled>按分类补全</button><button id="sync-thumbs" type="button" class="primary" disabled>一键补全缩略图</button></div>
   </dialog>
 
@@ -177,13 +178,14 @@
     </div>
     <div id="viewer-stage">
       <div id="viewer-feedback" role="status"></div>
+      <div id="viewer-guide" hidden aria-hidden="true"><span id="viewer-guide-label"></span></div>
       <img id="viewer-image" alt="" draggable="false" hidden>
       <button id="previous-image" type="button" class="icon viewer-arrow" aria-label="上一张">‹</button>
       <button id="next-image" type="button" class="icon viewer-arrow" aria-label="下一张">›</button>
     </div>
     <div class="viewer-foot">
       <div><button id="zoom-out" type="button" class="icon" aria-label="缩小">−</button><button id="zoom-reset" type="button">100%</button><button id="zoom-in" type="button" class="icon" aria-label="放大">＋</button></div>
-      <div><button id="viewer-select" type="button">选中</button><button id="viewer-preview" type="button">加载预览</button><button id="viewer-save-preview" type="button" hidden>保存预览</button><button id="viewer-save" type="button" class="primary">保存原图</button></div>
+      <div><button id="viewer-wallpaper" type="button">设为壁纸</button><button id="viewer-guide-toggle" type="button" aria-pressed="false">参考线</button><button id="viewer-select" type="button">选中</button><button id="viewer-preview" type="button">加载预览</button><button id="viewer-save-preview" type="button" hidden>保存预览</button><button id="viewer-save" type="button" class="primary">保存原图</button></div>
     </div>
   </dialog>
 </body>
